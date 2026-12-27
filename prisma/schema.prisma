@@ -1,0 +1,992 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  ACCOUNTANT
+  CASHIER
+  STOREKEEPER
+  AUDITOR
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum NormalBalance {
+  DEBIT
+  CREDIT
+}
+
+enum FiscalPeriodStatus {
+  OPEN
+  CLOSED
+}
+
+enum JournalEntryStatus {
+  DRAFT
+  POSTED
+  REVERSED
+}
+
+enum ItemType {
+  COMMERCIAL
+  RAW_MATERIAL
+  PAINT_BASE
+  COLORANT
+  CUSTOM_MIXED_PAINT
+}
+
+enum PriceTier {
+  WHOLESALE
+  RETAIL
+  CONTRACTOR
+}
+
+enum PartyType {
+  CUSTOMER
+  SUPPLIER
+  BOTH
+}
+
+enum PaymentChannelType {
+  CASH
+  BANK
+  MOBILE_WALLET
+  INSTANT_TRANSFER
+  CARD
+  CHECK
+  OTHER
+}
+
+enum WarehouseType {
+  SHOWROOM
+  MAIN_WAREHOUSE
+  STEEL_YARD
+  OTHER
+}
+
+enum InvoiceType {
+  SALES
+  PURCHASE
+  SALES_RETURN
+  PURCHASE_RETURN
+}
+
+enum InvoiceStatus {
+  DRAFT
+  POSTED
+  CANCELLED
+  REVERSED
+}
+
+enum PaymentTerms {
+  CASH
+  CREDIT
+  PARTIAL
+}
+
+enum VoucherType {
+  RECEIPT
+  PAYMENT
+}
+
+enum VoucherStatus {
+  DRAFT
+  POSTED
+  CANCELLED
+  REVERSED
+}
+
+enum StockMovementType {
+  RECEIPT
+  ISSUE
+  TRANSFER
+  ADJUSTMENT
+  MIXING_CONSUMPTION
+  MIXING_OUTPUT
+  SALES
+  PURCHASE_RETURN
+  SALES_RETURN
+  PURCHASE
+}
+
+enum MixingOrderStatus {
+  DRAFT
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  branches            Branch[]
+  settings            TenantSettings?
+  users               User[]
+  warehouses          Warehouse[]
+  accounts            Account[]
+  fiscalPeriods       FiscalPeriod[]
+  journalEntries      JournalEntry[]
+  journalLines        JournalLine[]
+  auditLogs           AuditLog[]
+  itemCategories      ItemCategory[]
+  units               Unit[]
+  items               Item[]
+  itemUnits           ItemUnit[]
+  priceLists          PriceList[]
+  itemPrices          ItemPrice[]
+  parties             Party[]
+  paymentChannels     PaymentChannel[]
+  taxRates            TaxRate[]
+  batches             Batch[]
+  inventoryBalances   InventoryBalance[]
+  inventoryValuations InventoryValuation[]
+  stockMovements      StockMovement[]
+  invoices            Invoice[]
+  invoiceLines        InvoiceLine[]
+  vouchers            Voucher[]
+  voucherAllocations  VoucherAllocation[]
+  colorFormulas       ColorFormula[]
+  colorFormulaLines   ColorFormulaLine[]
+  mixingOrders        ColorMixingOrder[]
+  mixingOrderLines    MixingOrderLine[]
+
+  @@index([isActive])
+}
+
+model TenantSettings {
+  id                 String   @id @default(cuid())
+  tenantId           String   @unique
+  deletePasswordHash String
+  companyName        String   @default("شركة الدهانات ومواد البناء")
+  companyPhone       String?
+  companyAddress     String?
+  taxNumber          String?
+  currencyCode       String   @default("EGP")
+  idleTimeoutMinutes Int      @default(30)
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+}
+
+model Branch {
+  id        String   @id @default(cuid())
+  tenantId  String
+  code      String
+  name      String
+  address   String?
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  users          User[]             @relation("BranchUsers")
+  warehouses     Warehouse[]        @relation("BranchWarehouses")
+  journalEntries JournalEntry[]     @relation("BranchJournalEntries")
+  stockMovements StockMovement[]    @relation("BranchStockMovements")
+  invoices       Invoice[]          @relation("BranchInvoices")
+  vouchers       Voucher[]          @relation("BranchVouchers")
+  mixingOrders   ColorMixingOrder[] @relation("BranchMixingOrders")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, name])
+  @@index([tenantId, isActive])
+}
+
+model Warehouse {
+  id        String        @id @default(cuid())
+  tenantId  String
+  branchId  String
+  code      String
+  name      String
+  type      WarehouseType @default(MAIN_WAREHOUSE)
+  address   String?
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime      @updatedAt @db.Timestamptz(6)
+
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  branch              Branch               @relation("BranchWarehouses", fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  inventoryBalances   InventoryBalance[]
+  inventoryValuations InventoryValuation[]
+  stockMovementsFrom  StockMovement[]      @relation("MovementSourceWarehouse")
+  stockMovementsTo    StockMovement[]      @relation("MovementDestinationWarehouse")
+  invoices            Invoice[]            @relation("InvoiceWarehouse")
+  mixingOrders        ColorMixingOrder[]   @relation("MixingOrderWarehouse")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, branchId, code])
+  @@index([tenantId, branchId])
+  @@index([tenantId, name])
+  @@index([tenantId, type])
+  @@index([tenantId, isActive])
+}
+
+model User {
+  id           String    @id @default(cuid())
+  tenantId     String
+  branchId     String?
+  email        String
+  name         String
+  passwordHash String
+  role         UserRole  @default(CASHIER)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime? @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+
+  tenant                Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  branch                Branch?            @relation("BranchUsers", fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  createdJournalEntries JournalEntry[]     @relation("JournalEntryCreator")
+  postedJournalEntries  JournalEntry[]     @relation("JournalEntryPoster")
+  createdStockMovements StockMovement[]    @relation("StockMovementCreator")
+  auditLogs             AuditLog[]
+  createdInvoices       Invoice[]          @relation("InvoiceCreator")
+  createdVouchers       Voucher[]          @relation("VoucherCreator")
+  createdMixingOrders   ColorMixingOrder[] @relation("MixingOrderCreator")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, email])
+  @@index([tenantId, branchId])
+  @@index([tenantId, role])
+  @@index([tenantId, isActive])
+}
+
+model Account {
+  id               String        @id @default(cuid())
+  tenantId         String
+  parentId         String?
+  code             String
+  name             String
+  type             AccountType
+  normalBalance    NormalBalance
+  isPostingAllowed Boolean       @default(true)
+  isSystem         Boolean       @default(false)
+  isActive         Boolean       @default(true)
+  createdAt        DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @db.Timestamptz(6)
+
+  tenant            Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  parent            Account?         @relation("AccountHierarchy", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict)
+  children          Account[]        @relation("AccountHierarchy")
+  journalLines      JournalLine[]
+  inventoryItems    Item[]           @relation("ItemInventoryAccount")
+  revenueItems      Item[]           @relation("ItemRevenueAccount")
+  cogsItems         Item[]           @relation("ItemCogsAccount")
+  receivableParties Party[]          @relation("PartyReceivableAccount")
+  payableParties    Party[]          @relation("PartyPayableAccount")
+  paymentChannels   PaymentChannel[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, parentId])
+  @@index([tenantId, type])
+  @@index([tenantId, isActive])
+}
+
+model FiscalPeriod {
+  id        String             @id @default(cuid())
+  tenantId  String
+  name      String
+  startDate DateTime           @db.Date
+  endDate   DateTime           @db.Date
+  status    FiscalPeriodStatus @default(OPEN)
+  closedAt  DateTime?          @db.Timestamptz(6)
+  createdAt DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime           @updatedAt @db.Timestamptz(6)
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  journalEntries JournalEntry[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+  @@index([tenantId, status, startDate, endDate])
+  @@index([tenantId, startDate, endDate])
+}
+
+model JournalEntry {
+  id             String             @id @default(cuid())
+  tenantId       String
+  branchId       String?
+  fiscalPeriodId String?
+  createdById    String
+  postedById     String?
+  entryNumber    String
+  entryDate      DateTime           @db.Date
+  description    String
+  status         JournalEntryStatus @default(DRAFT)
+  postedAt       DateTime?          @db.Timestamptz(6)
+  reversalOfId   String?
+  reversedAt     DateTime?          @db.Timestamptz(6)
+  reversalReason String?
+  createdAt      DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime           @updatedAt @db.Timestamptz(6)
+
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  branch       Branch?           @relation("BranchJournalEntries", fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  fiscalPeriod FiscalPeriod?     @relation(fields: [tenantId, fiscalPeriodId], references: [tenantId, id], onDelete: Restrict)
+  createdBy    User              @relation("JournalEntryCreator", fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict)
+  postedBy     User?             @relation("JournalEntryPoster", fields: [tenantId, postedById], references: [tenantId, id], onDelete: Restrict)
+  reversalOf   JournalEntry?     @relation("JournalEntryReversals", fields: [tenantId, reversalOfId], references: [tenantId, id], onDelete: Restrict)
+  reversedBy   JournalEntry?     @relation("JournalEntryReversals")
+  lines        JournalLine[]
+  invoice      Invoice?
+  voucher      Voucher?
+  mixingOrder  ColorMixingOrder?
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, entryNumber])
+  @@unique([tenantId, reversalOfId])
+  @@index([tenantId, branchId, entryDate])
+  @@index([tenantId, fiscalPeriodId, entryDate])
+  @@index([tenantId, status, entryDate])
+  @@index([tenantId, createdById])
+}
+
+model JournalLine {
+  id             String   @id @default(cuid())
+  tenantId       String
+  journalEntryId String
+  accountId      String
+  partyId        String?
+  description    String?
+  debit          Decimal  @default(0) @db.Decimal(18, 4)
+  credit         Decimal  @default(0) @db.Decimal(18, 4)
+  lineNumber     Int
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  journalEntry JournalEntry @relation(fields: [tenantId, journalEntryId], references: [tenantId, id], onDelete: Restrict)
+  account      Account      @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: Restrict)
+  party        Party?       @relation(fields: [tenantId, partyId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, journalEntryId, lineNumber])
+  @@index([tenantId, journalEntryId])
+  @@index([tenantId, accountId, createdAt])
+  @@index([tenantId, partyId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  tenantId   String
+  userId     String?
+  entityType String
+  entityId   String
+  action     String
+  reason     String?
+  oldValue   Json?
+  newValue   Json?
+  metadata   Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User?  @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, entityType, entityId, createdAt])
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, action, createdAt])
+}
+
+model ItemCategory {
+  id        String   @id @default(cuid())
+  tenantId  String
+  parentId  String?
+  code      String
+  name      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  parent   ItemCategory?  @relation("CategoryHierarchy", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict)
+  children ItemCategory[] @relation("CategoryHierarchy")
+  items    Item[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, parentId])
+  @@index([tenantId, name])
+  @@index([tenantId, isActive])
+}
+
+model Unit {
+  id        String   @id @default(cuid())
+  tenantId  String
+  code      String
+  name      String
+  symbol    String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  baseItems    Item[]        @relation("ItemBaseUnit")
+  itemUnits    ItemUnit[]
+  invoiceLines InvoiceLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, name])
+  @@index([tenantId, isActive])
+}
+
+model Item {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  categoryId         String?
+  baseUnitId         String
+  inventoryAccountId String
+  revenueAccountId   String
+  cogsAccountId      String
+  code               String
+  barcode            String?
+  name               String
+  description        String?
+  type               ItemType @default(COMMERCIAL)
+  tracksBatch        Boolean  @default(false)
+  tracksExpiry       Boolean  @default(false)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  category            ItemCategory?        @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  baseUnit            Unit                 @relation("ItemBaseUnit", fields: [tenantId, baseUnitId], references: [tenantId, id], onDelete: Restrict)
+  inventoryAccount    Account              @relation("ItemInventoryAccount", fields: [tenantId, inventoryAccountId], references: [tenantId, id], onDelete: Restrict)
+  revenueAccount      Account              @relation("ItemRevenueAccount", fields: [tenantId, revenueAccountId], references: [tenantId, id], onDelete: Restrict)
+  cogsAccount         Account              @relation("ItemCogsAccount", fields: [tenantId, cogsAccountId], references: [tenantId, id], onDelete: Restrict)
+  itemUnits           ItemUnit[]
+  prices              ItemPrice[]
+  batches             Batch[]
+  inventoryBalances   InventoryBalance[]
+  inventoryValuations InventoryValuation[]
+  stockMovements      StockMovement[]
+  invoiceLines        InvoiceLine[]
+  baseForFormulas     ColorFormula[]       @relation("FormulaBaseItem")
+  formulaOutputs      ColorFormula[]       @relation("FormulaOutputItem")
+  formulaColorants    ColorFormulaLine[]   @relation("FormulaColorantItem")
+  mixingOrderLines    MixingOrderLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@unique([tenantId, barcode])
+  @@index([tenantId, barcode])
+  @@index([tenantId, categoryId])
+  @@index([tenantId, type, isActive])
+  @@index([tenantId, name])
+  @@index([tenantId, baseUnitId])
+}
+
+model ItemUnit {
+  id               String  @id @default(cuid())
+  tenantId         String
+  itemId           String
+  unitId           String
+  barcode          String?
+  conversionFactor Decimal @db.Decimal(18, 6)
+  isBaseUnit       Boolean @default(false)
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  item         Item          @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Restrict)
+  unit         Unit          @relation(fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict)
+  invoiceLines InvoiceLine[]
+  itemPrices   ItemPrice[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, itemId, unitId])
+  @@unique([tenantId, barcode])
+  @@index([tenantId, barcode])
+  @@index([tenantId, itemId])
+  @@index([tenantId, unitId])
+}
+
+model PriceList {
+  id        String    @id @default(cuid())
+  tenantId  String
+  code      String
+  name      String
+  tier      PriceTier
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(6)
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  prices ItemPrice[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@unique([tenantId, tier])
+  @@index([tenantId, isActive])
+}
+
+model ItemPrice {
+  id          String    @id @default(cuid())
+  tenantId    String
+  itemId      String
+  priceListId String
+  unitId      String
+  unitPrice   Decimal   @db.Decimal(18, 4)
+  validFrom   DateTime  @default(now()) @db.Timestamptz(6)
+  validTo     DateTime? @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  item      Item      @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Restrict)
+  priceList PriceList @relation(fields: [tenantId, priceListId], references: [tenantId, id], onDelete: Restrict)
+  itemUnit  ItemUnit  @relation(fields: [tenantId, itemId, unitId], references: [tenantId, itemId, unitId], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, itemId, priceListId, unitId, validFrom])
+  @@index([tenantId, priceListId, itemId, validFrom, validTo])
+  @@index([tenantId, itemId, unitId])
+}
+
+model Party {
+  id                  String    @id @default(cuid())
+  tenantId            String
+  receivableAccountId String?
+  payableAccountId    String?
+  code                String
+  name                String
+  type                PartyType
+  phone               String?
+  email               String?
+  address             String?
+  taxNumber           String?
+  creditLimit         Decimal   @default(0) @db.Decimal(18, 4)
+  openingBalance      Decimal   @default(0) @db.Decimal(18, 4)
+  openingBalanceDate  DateTime? @db.Date
+  defaultPriceTier    PriceTier @default(RETAIL)
+  isActive            Boolean   @default(true)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(6)
+
+  tenant            Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  receivableAccount Account?      @relation("PartyReceivableAccount", fields: [tenantId, receivableAccountId], references: [tenantId, id], onDelete: Restrict)
+  payableAccount    Account?      @relation("PartyPayableAccount", fields: [tenantId, payableAccountId], references: [tenantId, id], onDelete: Restrict)
+  journalLines      JournalLine[]
+  invoices          Invoice[]
+  vouchers          Voucher[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, name])
+  @@index([tenantId, type, isActive])
+  @@index([tenantId, phone])
+  @@index([tenantId, receivableAccountId])
+  @@index([tenantId, payableAccountId])
+}
+
+model PaymentChannel {
+  id        String             @id @default(cuid())
+  tenantId  String
+  accountId String
+  code      String
+  name      String
+  type      PaymentChannelType
+  isActive  Boolean            @default(true)
+  createdAt DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime           @updatedAt @db.Timestamptz(6)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  account  Account   @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: Restrict)
+  vouchers Voucher[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, accountId])
+  @@index([tenantId, type, isActive])
+}
+
+model TaxRate {
+  id        String   @id @default(cuid())
+  tenantId  String
+  code      String
+  name      String
+  rate      Decimal  @db.Decimal(9, 6)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invoiceLines InvoiceLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive])
+}
+
+model Batch {
+  id             String    @id @default(cuid())
+  tenantId       String
+  itemId         String
+  batchNumber    String
+  manufacturedAt DateTime? @db.Date
+  expiresAt      DateTime? @db.Date
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  tenant             Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  item               Item               @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Restrict)
+  inventoryBalances  InventoryBalance[]
+  stockMovements     StockMovement[]
+  invoiceLines       InvoiceLine[]
+  mixingOutputOrders ColorMixingOrder[] @relation("MixingOutputBatch")
+  mixingOrderLines   MixingOrderLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, itemId, batchNumber])
+  @@index([tenantId, itemId, expiresAt])
+  @@index([tenantId, expiresAt])
+}
+
+model InventoryBalance {
+  id          String   @id @default(cuid())
+  tenantId    String
+  warehouseId String
+  itemId      String
+  batchId     String
+  quantity    Decimal  @default(0) @db.Decimal(18, 6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  warehouse Warehouse @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  item      Item      @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Restrict)
+  batch     Batch     @relation(fields: [tenantId, batchId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, warehouseId, itemId, batchId])
+  @@index([tenantId, itemId, warehouseId])
+  @@index([tenantId, warehouseId, itemId, quantity])
+  @@index([tenantId, batchId])
+}
+
+model InventoryValuation {
+  id                  String   @id @default(cuid())
+  tenantId            String
+  warehouseId         String
+  itemId              String
+  quantityOnHand      Decimal  @default(0) @db.Decimal(18, 6)
+  weightedAverageCost Decimal  @default(0) @db.Decimal(18, 4)
+  inventoryValue      Decimal  @default(0) @db.Decimal(18, 4)
+  updatedAt           DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  warehouse Warehouse @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  item      Item      @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, warehouseId, itemId])
+  @@index([tenantId, itemId, warehouseId])
+  @@index([tenantId, warehouseId, quantityOnHand])
+}
+
+model StockMovement {
+  id                     String            @id @default(cuid())
+  tenantId               String
+  branchId               String
+  itemId                 String
+  batchId                String?
+  sourceWarehouseId      String?
+  destinationWarehouseId String?
+  movementType           StockMovementType
+  documentType           String?
+  documentId             String?
+  movementNumber         String
+  movementDate           DateTime          @db.Timestamptz(6)
+  quantity               Decimal           @db.Decimal(18, 6)
+  unitCost               Decimal           @default(0) @db.Decimal(18, 4)
+  totalCost              Decimal           @default(0) @db.Decimal(18, 4)
+  reason                 String?
+  createdById            String
+  createdAt              DateTime          @default(now()) @db.Timestamptz(6)
+
+  tenant               Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  branch               Branch     @relation("BranchStockMovements", fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  item                 Item       @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Restrict)
+  createdBy            User       @relation("StockMovementCreator", fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict)
+  batch                Batch?     @relation(fields: [tenantId, batchId], references: [tenantId, id], onDelete: Restrict)
+  sourceWarehouse      Warehouse? @relation("MovementSourceWarehouse", fields: [tenantId, sourceWarehouseId], references: [tenantId, id], onDelete: Restrict)
+  destinationWarehouse Warehouse? @relation("MovementDestinationWarehouse", fields: [tenantId, destinationWarehouseId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, movementNumber])
+  @@index([tenantId, branchId, movementDate])
+  @@index([tenantId, itemId, movementDate])
+  @@index([tenantId, sourceWarehouseId, movementDate])
+  @@index([tenantId, destinationWarehouseId, movementDate])
+  @@index([tenantId, batchId, movementDate])
+  @@index([tenantId, documentType, documentId])
+  @@index([tenantId, createdById, movementDate])
+}
+
+model Invoice {
+  id                 String        @id @default(cuid())
+  tenantId           String
+  branchId           String
+  warehouseId        String?
+  partyId            String
+  createdById        String
+  journalEntryId     String?
+  originalInvoiceId  String?
+  invoiceNumber      String
+  type               InvoiceType
+  status             InvoiceStatus @default(DRAFT)
+  paymentTerms       PaymentTerms  @default(CREDIT)
+  invoiceDate        DateTime      @db.Date
+  dueDate            DateTime?     @db.Date
+  currencyCode       String        @default("EGP")
+  exchangeRate       Decimal       @default(1) @db.Decimal(18, 6)
+  subtotal           Decimal       @default(0) @db.Decimal(18, 4)
+  discountTotal      Decimal       @default(0) @db.Decimal(18, 4)
+  taxTotal           Decimal       @default(0) @db.Decimal(18, 4)
+  total              Decimal       @default(0) @db.Decimal(18, 4)
+  notes              String?
+  postedAt           DateTime?     @db.Timestamptz(6)
+  cancellationReason String?
+  createdAt          DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(6)
+
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  branch          Branch              @relation("BranchInvoices", fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  warehouse       Warehouse?          @relation("InvoiceWarehouse", fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  party           Party               @relation(fields: [tenantId, partyId], references: [tenantId, id], onDelete: Restrict)
+  createdBy       User                @relation("InvoiceCreator", fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict)
+  journalEntry    JournalEntry?       @relation(fields: [tenantId, journalEntryId], references: [tenantId, id], onDelete: Restrict)
+  originalInvoice Invoice?            @relation("InvoiceReturns", fields: [tenantId, originalInvoiceId], references: [tenantId, id], onDelete: Restrict)
+  returns         Invoice[]           @relation("InvoiceReturns")
+  lines           InvoiceLine[]
+  allocations     VoucherAllocation[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, invoiceNumber])
+  @@unique([tenantId, journalEntryId])
+  @@index([tenantId, branchId, invoiceDate])
+  @@index([tenantId, warehouseId, invoiceDate])
+  @@index([tenantId, partyId, invoiceDate])
+  @@index([tenantId, type, status, invoiceDate])
+  @@index([tenantId, dueDate, status])
+  @@index([tenantId, originalInvoiceId])
+}
+
+model InvoiceLine {
+  id             String   @id @default(cuid())
+  tenantId       String
+  invoiceId      String
+  itemId         String
+  unitId         String
+  batchId        String?
+  lineNumber     Int
+  quantity       Decimal  @db.Decimal(18, 6)
+  unitPrice      Decimal  @db.Decimal(18, 4)
+  unitCost       Decimal  @default(0) @db.Decimal(18, 4)
+  discountRate   Decimal  @default(0) @db.Decimal(9, 6)
+  discountAmount Decimal  @default(0) @db.Decimal(18, 4)
+  taxRateId      String?
+  taxRate        Decimal  @default(0) @db.Decimal(9, 6)
+  taxAmount      Decimal  @default(0) @db.Decimal(18, 4)
+  lineTotal      Decimal  @db.Decimal(18, 4)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invoice       Invoice  @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict)
+  item          Item     @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Restrict)
+  itemUnit      ItemUnit @relation(fields: [tenantId, itemId, unitId], references: [tenantId, itemId, unitId], onDelete: Restrict)
+  unit          Unit     @relation(fields: [tenantId, unitId], references: [tenantId, id], onDelete: Restrict)
+  batch         Batch?   @relation(fields: [tenantId, batchId], references: [tenantId, id], onDelete: Restrict)
+  taxRateRecord TaxRate? @relation(fields: [tenantId, taxRateId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, invoiceId, lineNumber])
+  @@index([tenantId, invoiceId])
+  @@index([tenantId, itemId, invoiceId])
+  @@index([tenantId, itemId, unitId])
+  @@index([tenantId, batchId])
+  @@index([tenantId, taxRateId])
+}
+
+model Voucher {
+  id                 String        @id @default(cuid())
+  tenantId           String
+  branchId           String
+  partyId            String
+  paymentChannelId   String
+  createdById        String
+  journalEntryId     String?
+  voucherNumber      String
+  type               VoucherType
+  status             VoucherStatus @default(DRAFT)
+  voucherDate        DateTime      @db.Date
+  amount             Decimal       @db.Decimal(18, 4)
+  currencyCode       String        @default("EGP")
+  exchangeRate       Decimal       @default(1) @db.Decimal(18, 6)
+  referenceNumber    String?
+  checkNumber        String?
+  checkDueDate       DateTime?     @db.Date
+  notes              String?
+  postedAt           DateTime?     @db.Timestamptz(6)
+  cancellationReason String?
+  createdAt          DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(6)
+
+  tenant         Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  branch         Branch              @relation("BranchVouchers", fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  party          Party               @relation(fields: [tenantId, partyId], references: [tenantId, id], onDelete: Restrict)
+  paymentChannel PaymentChannel      @relation(fields: [tenantId, paymentChannelId], references: [tenantId, id], onDelete: Restrict)
+  createdBy      User                @relation("VoucherCreator", fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict)
+  journalEntry   JournalEntry?       @relation(fields: [tenantId, journalEntryId], references: [tenantId, id], onDelete: Restrict)
+  allocations    VoucherAllocation[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, voucherNumber])
+  @@unique([tenantId, journalEntryId])
+  @@index([tenantId, branchId, voucherDate])
+  @@index([tenantId, partyId, voucherDate])
+  @@index([tenantId, paymentChannelId, voucherDate])
+  @@index([tenantId, type, status, voucherDate])
+  @@index([tenantId, checkDueDate, status])
+}
+
+model VoucherAllocation {
+  id        String   @id @default(cuid())
+  tenantId  String
+  voucherId String
+  invoiceId String
+  amount    Decimal  @db.Decimal(18, 4)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  voucher Voucher @relation(fields: [tenantId, voucherId], references: [tenantId, id], onDelete: Restrict)
+  invoice Invoice @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, voucherId, invoiceId])
+  @@index([tenantId, voucherId])
+  @@index([tenantId, invoiceId])
+}
+
+model ColorFormula {
+  id             String   @id @default(cuid())
+  tenantId       String
+  baseItemId     String
+  outputItemId   String
+  code           String
+  name           String
+  baseQuantity   Decimal  @db.Decimal(18, 6)
+  outputQuantity Decimal  @db.Decimal(18, 6)
+  version        Int      @default(1)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  baseItem   Item               @relation("FormulaBaseItem", fields: [tenantId, baseItemId], references: [tenantId, id], onDelete: Restrict)
+  outputItem Item               @relation("FormulaOutputItem", fields: [tenantId, outputItemId], references: [tenantId, id], onDelete: Restrict)
+  lines      ColorFormulaLine[]
+  orders     ColorMixingOrder[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code, version])
+  @@index([tenantId, baseItemId, isActive])
+  @@index([tenantId, outputItemId, isActive])
+  @@index([tenantId, name])
+}
+
+model ColorFormulaLine {
+  id             String  @id @default(cuid())
+  tenantId       String
+  formulaId      String
+  colorantItemId String
+  quantityMl     Decimal @db.Decimal(18, 6)
+  lineNumber     Int
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  formula      ColorFormula @relation(fields: [tenantId, formulaId], references: [tenantId, id], onDelete: Restrict)
+  colorantItem Item         @relation("FormulaColorantItem", fields: [tenantId, colorantItemId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, formulaId, lineNumber])
+  @@index([tenantId, formulaId])
+  @@index([tenantId, colorantItemId])
+}
+
+model ColorMixingOrder {
+  id              String            @id @default(cuid())
+  tenantId        String
+  branchId        String
+  warehouseId     String
+  formulaId       String?
+  outputBatchId   String?
+  createdById     String
+  journalEntryId  String?
+  orderNumber     String
+  status          MixingOrderStatus @default(DRAFT)
+  orderDate       DateTime          @db.Timestamptz(6)
+  outputQuantity  Decimal           @db.Decimal(18, 6)
+  actualUnitCost  Decimal           @default(0) @db.Decimal(18, 4)
+  actualTotalCost Decimal           @default(0) @db.Decimal(18, 4)
+  notes           String?
+  completedAt     DateTime?         @db.Timestamptz(6)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(6)
+
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  branch       Branch            @relation("BranchMixingOrders", fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  warehouse    Warehouse         @relation("MixingOrderWarehouse", fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  formula      ColorFormula?     @relation(fields: [tenantId, formulaId], references: [tenantId, id], onDelete: Restrict)
+  outputBatch  Batch?            @relation("MixingOutputBatch", fields: [tenantId, outputBatchId], references: [tenantId, id], onDelete: Restrict)
+  createdBy    User              @relation("MixingOrderCreator", fields: [tenantId, createdById], references: [tenantId, id], onDelete: Restrict)
+  journalEntry JournalEntry?     @relation(fields: [tenantId, journalEntryId], references: [tenantId, id], onDelete: Restrict)
+  lines        MixingOrderLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, orderNumber])
+  @@unique([tenantId, journalEntryId])
+  @@index([tenantId, branchId, orderDate])
+  @@index([tenantId, warehouseId, orderDate])
+  @@index([tenantId, formulaId, status])
+  @@index([tenantId, status, orderDate])
+}
+
+model MixingOrderLine {
+  id            String  @id @default(cuid())
+  tenantId      String
+  mixingOrderId String
+  itemId        String
+  batchId       String?
+  lineNumber    Int
+  quantity      Decimal @db.Decimal(18, 6)
+  unitCost      Decimal @db.Decimal(18, 4)
+  totalCost     Decimal @db.Decimal(18, 4)
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  mixingOrder ColorMixingOrder @relation(fields: [tenantId, mixingOrderId], references: [tenantId, id], onDelete: Restrict)
+  item        Item             @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Restrict)
+  batch       Batch?           @relation(fields: [tenantId, batchId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, mixingOrderId, lineNumber])
+  @@index([tenantId, mixingOrderId])
+  @@index([tenantId, itemId, mixingOrderId])
+  @@index([tenantId, batchId])
+}
