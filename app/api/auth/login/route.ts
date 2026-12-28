@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { handleApiError, jsonOk, parseJsonBody, AppError } from "@/src/lib/api-helpers";
-import { createSession, isSecureRequest, verifyPassword } from "@/src/lib/auth";
+import { createSession, verifyPassword } from "@/src/lib/auth";
 import { prisma } from "@/src/lib/db";
 
 const loginSchema = z.object({
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       throw new AppError("بيانات الدخول غير صحيحة", 401, "INVALID_CREDENTIALS");
     }
 
-    await createSession(user, { secure: isSecureRequest(request) });
+    await createSession(user);
     await prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },

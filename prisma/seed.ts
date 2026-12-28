@@ -21,14 +21,26 @@ if (!connectionString) {
 const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+  if (!value || !value.trim()) {
+    throw new Error(`${name} is required`);
+  }
+  return value;
+}
+
 async function main() {
   const tenantSlug = (process.env.SEED_TENANT_SLUG ?? "main-company").trim().toLowerCase();
   const tenantName = (process.env.SEED_TENANT_NAME ?? "شركة الدهانات ومواد البناء").trim();
   const adminName = (process.env.SEED_ADMIN_NAME ?? "مدير النظام").trim();
-  const adminEmail = (process.env.SEED_ADMIN_EMAIL ?? "admin@company.com").trim().toLowerCase();
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "Admin@1234";
-  const deletePassword = process.env.SEED_DELETE_PASSWORD ?? "Delete@1234";
+  const adminEmail = requiredEnv("SEED_ADMIN_EMAIL").trim().toLowerCase();
+  const adminPassword = requiredEnv("SEED_ADMIN_PASSWORD");
+  const deletePassword = requiredEnv("SEED_DELETE_PASSWORD");
   const currencyCode = (process.env.SEED_CURRENCY_CODE ?? "EGP").trim().toUpperCase();
+  const [adminPasswordHash, deletePasswordHash] = await Promise.all([
+    hash(adminPassword, 12),
+    hash(deletePassword, 12),
+  ]);
 
   console.log(`Seeding clean production baseline for "${tenantName}" (${tenantSlug})...`);
 
@@ -45,10 +57,9 @@ async function main() {
   const tid = tenant.id;
 
   // 2. Tenant Settings
-  const deletePasswordHash = await hash(deletePassword, 12);
   await prisma.tenantSettings.upsert({
     where: { tenantId: tid },
-    update: {},
+    update: { deletePasswordHash },
     create: {
       tenantId: tid,
       deletePasswordHash,
@@ -83,22 +94,25 @@ async function main() {
   });
 
   // 5. Admin User (env-configurable)
-  const existingAdmin = await prisma.user.findUnique({
+  await prisma.user.upsert({
     where: { tenantId_email: { tenantId: tid, email: adminEmail } },
+    update: {
+      branchId: branch.id,
+      name: adminName,
+      passwordHash: adminPasswordHash,
+      role: UserRole.ADMIN,
+      isActive: true,
+    },
+    create: {
+      tenantId: tid,
+      branchId: branch.id,
+      email: adminEmail,
+      name: adminName,
+      passwordHash: adminPasswordHash,
+      role: UserRole.ADMIN,
+      isActive: true,
+    },
   });
-  if (!existingAdmin) {
-    await prisma.user.create({
-      data: {
-        tenantId: tid,
-        branchId: branch.id,
-        email: adminEmail,
-        name: adminName,
-        passwordHash: await hash(adminPassword, 12),
-        role: UserRole.ADMIN,
-        isActive: true,
-      },
-    });
-  }
 
   // 6. Open Fiscal Periods (current & next year)
   const currentYear = new Date().getFullYear();

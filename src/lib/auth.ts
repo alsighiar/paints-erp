@@ -68,7 +68,6 @@ export async function verifyPassword(
 
 export async function createSession(
   user: Pick<User, "id" | "tenantId" | "role">,
-  options?: { secure?: boolean },
 ): Promise<void> {
   const token = await new SignJWT({
     userId: user.id,
@@ -85,18 +84,11 @@ export async function createSession(
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: options?.secure ?? process.env.COOKIE_SECURE === "true",
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
   });
-}
-
-export function isSecureRequest(request: Request): boolean {
-  if (process.env.COOKIE_SECURE === "true") return true;
-  const proto = request.headers.get("x-forwarded-proto");
-  if (proto) return proto.split(",")[0].trim() === "https";
-  return request.url.startsWith("https://");
 }
 
 export async function deleteSession(): Promise<void> {

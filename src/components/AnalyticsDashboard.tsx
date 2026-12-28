@@ -62,7 +62,6 @@ export function AnalyticsDashboard({ currencyCode = "EGP" }: { currencyCode?: st
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setLoading(true);
     apiFetch<AnalyticsData>("/api/reports/analytics")
       .then(setData)
       .catch((err) => setError(err instanceof Error ? err.message : "تعذر تحميل التحليلات"))

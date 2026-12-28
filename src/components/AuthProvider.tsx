@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { setOfflineCacheScope } from "@/src/lib/offline-store";
 
 export type SessionUser = {
   id: string;
@@ -43,12 +44,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (res.status === 401) {
+        setOfflineCacheScope(null);
         setUser(null);
         router.replace("/login");
         return;
       }
       const json = (await res.json()) as { ok: boolean; data?: SessionUser };
       if (json.ok && json.data) {
+        setOfflineCacheScope(`${json.data.tenantId}:${json.data.id}`);
         setUser(json.data);
       }
     } catch {
@@ -65,6 +68,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // ignore network errors during logout
       }
+      setOfflineCacheScope(null);
       setUser(null);
       router.replace(reason ? `/login?reason=${encodeURIComponent(reason)}` : "/login");
     },

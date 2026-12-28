@@ -7,7 +7,7 @@
   --border-color: #e2e8f0;
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-muted: #475569;
   --accent: #0f172a;
   --accent-hover: #1e293b;
   --accent-fg: #ffffff;
@@ -22,7 +22,7 @@ html.dark {
   --border-color: #273244;
   --text-primary: #f1f5f9;
   --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  --text-muted: #a3b1c2;
   --accent: #f1f5f9;
   --accent-hover: #e2e8f0;
   --accent-fg: #0f172a;
@@ -71,12 +71,19 @@ body {
   transition: border-color 0.15s ease;
 }
 
+.erp-input:not(textarea) {
+  height: 2.25rem;
+}
+
 .erp-input:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent);
 }
 
 .erp-btn-primary {
+  box-sizing: border-box;
+  height: 2.25rem;
+  padding-block: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -101,6 +108,9 @@ body {
 }
 
 .erp-btn-secondary {
+  box-sizing: border-box;
+  height: 2.25rem;
+  padding-block: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -121,6 +131,9 @@ body {
 }
 
 .erp-btn-danger {
+  box-sizing: border-box;
+  height: 2.25rem;
+  padding-block: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;

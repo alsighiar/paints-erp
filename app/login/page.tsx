@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail, PaintBucket } from "lucide-react";
+import { setOfflineCacheScope } from "@/src/lib/offline-store";
 
 function LoginForm() {
   const router = useRouter();
@@ -26,10 +27,17 @@ function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const json = (await res.json()) as { ok: boolean; error?: string };
+      const json = (await res.json()) as {
+        ok: boolean;
+        error?: string;
+        data?: { id: string; tenantId: string };
+      };
       if (!res.ok || !json.ok) {
         setError(json.error ?? "بيانات الدخول غير صحيحة");
         return;
+      }
+      if (json.data) {
+        setOfflineCacheScope(`${json.data.tenantId}:${json.data.id}`);
       }
       router.replace(nextPath.startsWith("/") ? nextPath : "/");
       router.refresh();

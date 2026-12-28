@@ -421,9 +421,9 @@ export default function InvoicesPage() {
                   { key: "date", label: "التاريخ" },
                   { key: "party", label: "العميل / المورد" },
                   { key: "warehouse", label: "المخزن" },
-                  { key: "total", label: "الإجمالي" },
-                  { key: "paid", label: "المدفوع" },
-                  { key: "remaining", label: "المتبقي" },
+                  { key: "total", label: "الإجمالي", numeric: true },
+                  { key: "paid", label: "المدفوع", numeric: true },
+                  { key: "remaining", label: "المتبقي", numeric: true },
                   { key: "statusLabel", label: "الحالة" },
                 ]}
                 rows={invoices.map((inv) => ({
@@ -714,9 +714,9 @@ export default function InvoicesPage() {
                         columns: [
                           { key: "item", label: "الصنف" },
                           { key: "unit", label: "الوحدة" },
-                          { key: "qty", label: "الكمية" },
-                          { key: "price", label: "السعر" },
-                          { key: "total", label: "الإجمالي" },
+                          { key: "qty", label: "الكمية", numeric: true },
+                          { key: "price", label: "السعر", numeric: true },
+                          { key: "total", label: "الإجمالي", numeric: true },
                         ],
                         rows: viewing.lines.map((l) => ({
                           item: l.item.name,

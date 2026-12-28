@@ -1,4 +1,4 @@
-const CACHE_NAME = "paints-erp-shell-v1";
+const CACHE_NAME = "paints-erp-shell-v2";
 const STATIC_ASSETS = [
   "/",
   "/login",
@@ -40,18 +40,22 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // API calls: network-first, fall back to cache when offline
+  // API responses are user-scoped; do not persist them in the shared service-worker cache.
   if (url.pathname.startsWith("/api/")) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request).then((res) => res || new Response(JSON.stringify({ ok: false, error: "لا يوجد اتصال بالإنترنت" }), { status: 503, headers: { "Content-Type": "application/json" } }))),
+      fetch(request, { cache: "no-store" }).catch(
+        () =>
+          new Response(
+            JSON.stringify({ ok: false, error: "لا يوجد اتصال بالإنترنت" }),
+            {
+              status: 503,
+              headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": "no-store",
+              },
+            },
+          ),
+      ),
     );
     return;
   }

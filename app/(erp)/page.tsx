@@ -16,6 +16,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import { useSessionUser } from "@/src/components/AuthProvider";
+import { AnalyticsDashboard } from "@/src/components/AnalyticsDashboard";
 import { formatDate, formatMoney, INVOICE_STATUS_LABELS, INVOICE_TYPE_LABELS } from "@/src/lib/format";
 import { apiFetch } from "@/src/lib/offline-store";
 
@@ -163,6 +164,18 @@ export default function DashboardPage() {
           );
         })}
       </div>
+
+      {user && user.role !== "CASHIER" && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg font-bold">التحليلات التنفيذية</h2>
+            <p className="text-sm text-[var(--text-muted)]">
+              مؤشرات ورسوم بيانية مباشرة من بيانات المنشأة
+            </p>
+          </div>
+          <AnalyticsDashboard currencyCode={user.currencyCode} />
+        </section>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="erp-card lg:col-span-2">
